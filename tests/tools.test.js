@@ -50,6 +50,16 @@ test('manifeste incomplet refusé', async () => {
   assert.equal((await validateGame(dir)).length, 2);
 });
 
+test('genre et durée : facultatifs, contrôlés quand ils sont là', async () => {
+  const dir = await copy();
+  const manifest = JSON.parse(await readFile(join(dir, 'flok.game.json'), 'utf8'));
+  const write = (extra) => writeFile(join(dir, 'flok.game.json'), JSON.stringify({ ...manifest, ...extra }));
+  await write({ category: 'reflexion', durationMinutes: [2, 5] });
+  assert.deepEqual(await validateGame(dir), []);
+  await write({ category: 'populaire', durationMinutes: [5, 2] });
+  assert.equal((await validateGame(dir)).length, 2);
+});
+
 test('simulateur : partie, CSP sans réseau, sortie du dossier interdite', async (t) => {
   const sim = await startSimulator({ gameDir: template, port: 0 });
   t.after(() => sim.close());

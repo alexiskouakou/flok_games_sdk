@@ -45,6 +45,11 @@ mon-jeu/
 | `minPlayers`, `maxPlayers` | 2 à 4 |
 | `turnSeconds` | 5 à 300 |
 | `entry`, `rules` | `index.html`, `rules.js` |
+| `category` (facultatif) | `plateau`, `cartes`, `mots`, `reflexion`, `ambiance`, `rencontre` |
+| `durationMinutes` (facultatif) | durée d'une partie, `[minimum, maximum]`, 1 à 240 |
+
+`category` est une proposition : Flok peut la changer. Le format (duel, multijoueur) est déduit
+du nombre de joueurs, et la mise en avant appartient à Flok.
 
 ### rules.js — le serveur est seul juge
 

@@ -12,6 +12,9 @@ const packFiles = new Set(['theme.css', 'manifest.json']);
 const manifestUrl = new URL('../assets/v1.0/manifest.json', import.meta.url);
 for (const a of JSON.parse(await readFile(manifestUrl, 'utf8')).assets) packFiles.add(a.file.replace(/^assets\//, '').replace(/\.png$/, '.webp'));
 
+/** Genres reconnus par Flok (la liste retenue en administration fait foi à la publication). */
+const CATEGORIES = ['plateau', 'cartes', 'mots', 'reflexion', 'ambiance', 'rencontre'];
+
 const MAX_PACKAGE = 20 * 1024 * 1024;
 const FORBIDDEN_IN_RULES = [
   [/\bMath\s*\.\s*random\b/, 'Math.random (utiliser rng)'],
@@ -52,6 +55,10 @@ export async function validateGame(gameDir) {
   const { minPlayers: min, maxPlayers: max, turnSeconds } = manifest;
   if (!(Number.isInteger(min) && Number.isInteger(max) && min >= 2 && max <= 4 && min <= max)) errors.push('minPlayers et maxPlayers : entiers, 2 à 4');
   if (!(Number.isInteger(turnSeconds) && turnSeconds >= 5 && turnSeconds <= 300)) errors.push('turnSeconds : 5 à 300');
+  const { category, durationMinutes: duration } = manifest;
+  if (category !== undefined && !CATEGORIES.includes(category)) errors.push(`category : ${CATEGORIES.join(', ')}`);
+  if (duration !== undefined && !(Array.isArray(duration) && duration.length === 2 && duration.every(Number.isInteger)
+    && duration[0] >= 1 && duration[1] <= 240 && duration[0] <= duration[1])) errors.push('durationMinutes : [minimum, maximum], 1 à 240');
   for (const key of ['entry', 'rules']) {
     const value = manifest[key];
     const ok = typeof value === 'string' && resolve(root, value).startsWith(root)
