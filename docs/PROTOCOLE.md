@@ -53,3 +53,14 @@ propre processus), persistance, comptes, invitations, discussion.
 `ready` donne `theme` (`'light'` ou `'dark'`) ; l'événement `theme` (`data: 'light' | 'dark'`) le redonne quand
 l'utilisateur change de thème. Le jeu l'applique, par exemple `document.documentElement.dataset.theme = theme`
 (voir `docs/design.md`). Il ne le déduit pas du système.
+
+
+## En-tête et thème : c'est l'application qui les gère
+
+- **Pas d'en-tête dans le jeu.** Flok dessine déjà la barre du haut (fermer, titre du jeu, discussion). Un jeu ne dessine ni
+  flèche retour, ni titre, ni bouton « quitter » : il commence sous cette barre. Si une maquette en contient un, marquez-le
+  `data-flok-header` : le kit le masque dans Flok (il reste visible en test hors Flok).
+- **Thème automatique.** Le kit applique le thème de l'application (clair/sombre), pas celui du téléphone : il pose
+  `data-theme` sur `<html>` et fait suivre les règles `@media (prefers-color-scheme: …)` de vos feuilles de style. Écrivez
+  votre CSS avec `prefers-color-scheme` (ou `[data-theme]`) et c'est tout. L'événement `theme` reste disponible via
+  `flok.on('theme', …)`.

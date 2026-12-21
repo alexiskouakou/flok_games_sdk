@@ -90,3 +90,33 @@ test('revanche : la demande part au pont et le nouvel état est appliqué', asyn
   assert.equal(after.rematch.status, 'pending');
   assert.equal(h.sent.at(-1).params.action, 'request');
 });
+
+test('le kit applique le thème de Flok et masque l’en-tête du jeu', async () => {
+  const { applyHostChrome } = await import('../sdk/flok-games.js');
+  const appended = [];
+  const rule = (mediaText) => ({ media: { mediaText } });
+  const rules = [rule('(prefers-color-scheme: dark)'), rule('(prefers-color-scheme: light)'), rule('(min-width: 600px)')];
+  const doc = {
+    documentElement: { dataset: {}, style: {} },
+    styleSheets: [{ cssRules: rules }],
+    head: { appendChild: (el) => appended.push(el) },
+    getElementById: (id) => appended.find((el) => el.id === id) ?? null,
+    createElement: () => ({}),
+  };
+
+  applyHostChrome('light', doc);
+  assert.equal(doc.documentElement.dataset.theme, 'light');
+  assert.equal(rules[0].media.mediaText, 'not all'); // la règle « sombre » du jeu ne s'applique plus
+  assert.equal(rules[1].media.mediaText, 'all');
+  assert.equal(rules[2].media.mediaText, '(min-width: 600px)'); // les autres règles ne bougent pas
+  assert.match(appended[0].textContent, /data-flok-header/);
+
+  applyHostChrome('dark', doc);
+  assert.equal(rules[0].media.mediaText, 'all');
+  assert.equal(rules[1].media.mediaText, 'not all');
+  assert.equal(appended.length, 1); // la feuille d'habillage n'est posée qu'une fois
+
+  applyHostChrome('rose', doc); // thème inconnu : rien ne change
+  assert.equal(doc.documentElement.dataset.theme, 'dark');
+  applyHostChrome('light', undefined); // hors navigateur : sans effet
+});

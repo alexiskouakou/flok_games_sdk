@@ -58,6 +58,43 @@ function emitter() {
   };
 }
 
+
+/**
+ * Habillage Flok, appliqué par le kit : le jeu n'a rien à coder.
+ * - Thème : celui de l'application (pas celui du téléphone). Le kit pose `data-theme` et `color-scheme`,
+ *   et force les règles `@media (prefers-color-scheme: dark)` de la feuille de style du jeu à suivre ce thème.
+ * - En-tête : l'application dessine déjà le sien (fermer, titre, discussion). Tout élément marqué
+ *   `data-flok-header` (et, par compatibilité, `header.topbar`) est masqué dans Flok.
+ */
+const originalMedia = new WeakMap();
+
+export function applyHostChrome(theme, doc = globalThis.document) {
+  if (!doc?.documentElement) return;
+  if (theme === 'light' || theme === 'dark') {
+    doc.documentElement.dataset.theme = theme;
+    doc.documentElement.style.colorScheme = theme;
+    for (const sheet of Array.from(doc.styleSheets ?? [])) {
+      let rules;
+      try { rules = Array.from(sheet.cssRules ?? []); } catch { continue; }
+      for (const rule of rules) {
+        if (!rule.media) continue;
+        // On garde la condition d'origine : le thème peut changer plusieurs fois.
+        if (!originalMedia.has(rule)) originalMedia.set(rule, rule.media.mediaText ?? '');
+        const text = originalMedia.get(rule);
+        if (!/prefers-color-scheme/.test(text)) continue;
+        const wantsDark = /dark/.test(text);
+        rule.media.mediaText = wantsDark === (theme === 'dark') ? 'all' : 'not all';
+      }
+    }
+  }
+  if (!doc.getElementById('flok-host-chrome')) {
+    const style = doc.createElement('style');
+    style.id = 'flok-host-chrome';
+    style.textContent = '[data-flok-header], header.topbar { display: none !important; }';
+    doc.head.appendChild(style);
+  }
+}
+
 export async function connect({ transport = defaultTransport(), timeoutMs = 8000, retryDelayMs = 1000, retries = 3 } = {}) {
   const pending = new Map();
   const appEvents = emitter();
@@ -93,6 +130,7 @@ export async function connect({ transport = defaultTransport(), timeoutMs = 8000
     } else if (message.kind === 'event') {
       if (message.event === 'state') applySnapshot(message.data);
       else if (message.event === 'pause' || message.event === 'resume') appEvents.emit(message.event);
+      else if (message.event === 'theme') { applyHostChrome(message.data); appEvents.emit('theme', message.data); }
       else if (message.event === 'chatUnread') appEvents.emit('chatUnread', Number(message.data) || 0);
     }
   });
@@ -110,6 +148,11 @@ export async function connect({ transport = defaultTransport(), timeoutMs = 8000
   }
 
   const hello = await request('ready');
+  applyHostChrome(hello.theme);
+  // Feuilles de style encore en chargement : on réapplique à la fin du chargement.
+  if (globalThis.document?.readyState === 'loading') {
+    globalThis.addEventListener?.('load', () => applyHostChrome(hello.theme), { once: true });
+  }
   applySnapshot(hello.snapshot);
 
   async function sync() {
