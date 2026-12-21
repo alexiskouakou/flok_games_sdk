@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createMatch } from '../runtime/match.js';
-import * as rules from '../games/morpion-1.0.2/rules.js';
+import * as rules from '../games/morpion-1.0.3/rules.js';
 
-const manifest = JSON.parse(readFileSync(new URL('../games/morpion-1.0.2/flok.game.json', import.meta.url), 'utf8'));
+const manifest = JSON.parse(readFileSync(new URL('../games/morpion-1.0.3/flok.game.json', import.meta.url), 'utf8'));
 const players = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
 const make = () => createMatch({ id: 'm', manifest, rules, players, seed: 's', now: 0 });
 let n = 0;
@@ -118,4 +118,10 @@ test('coupure > 60 s : l’adversaire gagne', () => {
 test('setup refuse un autre nombre de sièges', () => {
   assert.throws(() => rules.setup([0]));
   assert.throws(() => rules.setup([0, 1, 2]));
+});
+
+test('1.0.3 : le coup s’affiche tout de suite, sans message de validation visible', () => {
+  const source = readFileSync(new URL('../games/morpion-1.0.3/game.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /Validation du serveur/);
+  assert.match(source, /applyRules\(/); // projection locale par les mêmes règles que le serveur
 });

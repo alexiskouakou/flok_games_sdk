@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "protocolVersion": 1,
+  "gameId": "morpion",
+  "version": "1.0.3",
+  "title": "Tic-Tac-Toe",
+  "description": "Trois manches de morpion en duel. Alignez trois symboles pour marquer un point.",
+  "orientation": "portrait",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "turnSeconds": 45,
+  "entry": "index.html",
+  "rules": "rules.js"
+}
