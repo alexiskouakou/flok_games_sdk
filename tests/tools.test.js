@@ -28,6 +28,15 @@ test('réseau externe et hasard direct sont refusés', async () => {
   assert.match((await validateGame(dice)).join(), /Math\.random/);
 });
 
+test('une illustration du pack commun absente du pack est refusée, une présente passe', async () => {
+  const bad = await copy();
+  await appendFile(join(bad, 'game.js'), "\nconst a = '/games/_shared/1.0/shared/results/trophee_inconnu.webp';\n");
+  assert.match((await validateGame(bad)).join(), /trophee_inconnu/);
+  const good = await copy();
+  await appendFile(join(good, 'game.js'), "\nconst a = '/games/_shared/1.0/shared/results/victory_trophy.webp';\nconst t = '/games/_shared/1.0/theme.css';\n");
+  assert.deepEqual(await validateGame(good), []);
+});
+
 test('seules les formes d’export comprises par le serveur passent', async () => {
   const dir = await copy();
   await appendFile(join(dir, 'rules.js'), '\nexport default {};\n');

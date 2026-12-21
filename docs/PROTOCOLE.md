@@ -13,13 +13,13 @@ Messages JSON, `v: 1`.
 
 - Requête : `{v, kind:'request', id, method, params}`
 - Réponse : `{v, kind:'response', id, ok, result}` ou `{v, kind:'response', id, ok:false, error:{code, message?}}`
-- Événement : `{v, kind:'event', event:'state'|'pause'|'resume', data?}`
+- Événement : `{v, kind:'event', event:'state'|'pause'|'resume'|'chatUnread'|'theme', data?}`
 
 ## Méthodes
 
 | Méthode | Paramètres | Résultat |
 |---|---|---|
-| `ready` | — | `{player:{id,name}, locale, insets, snapshot}` |
+| `ready` | — | `{player:{id,name}, locale, theme, insets, snapshot}` |
 | `match.sync` | — | `{snapshot}` |
 | `match.play` | `{action, clientActionId, expectedVersion}` | `{snapshot}` |
 | `ui.requestExit` | — | `{}` (l'application demande confirmation) |
@@ -47,3 +47,9 @@ temps de tour, 5 actions/s. Le backend doit passer les mêmes cas.
 
 Reste à construire pour la production : isolement réel des règles (le simulateur les exécute dans son
 propre processus), persistance, comptes, invitations, discussion.
+
+## Thème
+
+`ready` donne `theme` (`'light'` ou `'dark'`) ; l'événement `theme` (`data: 'light' | 'dark'`) le redonne quand
+l'utilisateur change de thème. Le jeu l'applique, par exemple `document.documentElement.dataset.theme = theme`
+(voir `docs/design.md`). Il ne le déduit pas du système.

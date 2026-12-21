@@ -7,6 +7,11 @@ import { extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createMatch, LIMITS } from '../runtime/match.js';
 
+const SHARED = /\/games\/_shared\/1\.0\/([A-Za-z0-9_./-]+)/g;
+const packFiles = new Set(['theme.css', 'manifest.json']);
+const manifestUrl = new URL('../assets/v1.0/manifest.json', import.meta.url);
+for (const a of JSON.parse(await readFile(manifestUrl, 'utf8')).assets) packFiles.add(a.file.replace(/^assets\//, '').replace(/\.png$/, '.webp'));
+
 const MAX_PACKAGE = 20 * 1024 * 1024;
 const FORBIDDEN_IN_RULES = [
   [/\bMath\s*\.\s*random\b/, 'Math.random (utiliser rng)'],
@@ -61,6 +66,9 @@ export async function validateGame(gameDir) {
     if (!['.html', '.js', '.css'].includes(extname(f.path)) || f.link) continue;
     const code = stripComments(await readFile(f.path, 'utf8'));
     // Les adresses d'espaces de noms (SVG) ne déclenchent aucun accès.
+    for (const [, ref] of code.matchAll(SHARED)) {
+      if (!packFiles.has(ref)) errors.push(`${relative(root, f.path)} : ${ref} n’existe pas dans le pack commun`);
+    }
     if (/\b(https?|wss?):\/\/(?!www\.w3\.org)/.test(code)) errors.push(`${relative(root, f.path)} : adresse externe interdite`);
   }
   if (errors.length) return errors;

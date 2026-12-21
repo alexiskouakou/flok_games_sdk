@@ -1,0 +1,53 @@
+/* Variables proposées pour l'intégration Flok Game. */
+:root, :root[data-theme="light"] {
+  --flok-primary: #6B00FF;
+  --flok-accent: #6B00FF;
+  --flok-bg: #F7F3FF;
+  --flok-surface: #FFFFFF;
+  --flok-header: #FFFFFF;
+  --flok-border: #E4DDED;
+  --flok-text: #201A2A;
+  --flok-muted: #645C70;
+  --flok-yellow: #FFC52E;
+  --flok-coral: #FF626A;
+  --flok-mint: #52D7AA;
+  --flok-blue: #3D9BFF;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --flok-accent: #B194FF;
+  --flok-bg: #111622;
+  --flok-surface: #161B27;
+  --flok-header: #1F2034;
+  --flok-border: #313547;
+  --flok-text: #F4F5FA;
+  --flok-muted: #9499A6;
+  color-scheme: dark;
+}
+.flok-game-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  color: var(--flok-text);
+  background: var(--flok-surface);
+  border: 1px solid var(--flok-border);
+  border-radius: 16px;
+}
+.flok-game-art { width: 112px; height: 112px; object-fit: contain; flex: none; }
+.flok-muted { color: var(--flok-muted); }
+.flok-primary-button {
+  color: #FFF;
+  background: var(--flok-primary);
+  border: 0;
+  border-radius: 14px;
+  min-height: 44px;
+  padding: 12px 16px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.flok-primary-button:focus-visible { outline: 3px solid var(--flok-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .flok-game-card, .flok-primary-button { animation: none; transition: none; }
+}
