@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "protocolVersion": 1,
+  "gameId": "batonnets",
+  "version": "1.0.0",
+  "title": "Bâtonnets (gabarit)",
+  "description": "Prenez 1 à 3 bâtonnets. Qui prend le dernier gagne.",
+  "orientation": "portrait",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "turnSeconds": 30,
+  "entry": "index.html",
+  "rules": "rules.js"
+}

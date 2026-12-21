@@ -1,0 +1,49 @@
+# Protocole 1 — entre le jeu et l'hôte
+
+Document interne (application Flok et backend). Le développeur de jeu n'utilise que le SDK.
+
+## Canal
+
+| Hôte | Jeu → hôte | Hôte → jeu |
+|---|---|---|
+| Application | `FlokHost.postMessage(texte)` (canal JavaScript de la WebView) | `__flokReceive(texte)` |
+| Simulateur | `parent.postMessage(texte)` | `postMessage` vers le cadre |
+
+Messages JSON, `v: 1`.
+
+- Requête : `{v, kind:'request', id, method, params}`
+- Réponse : `{v, kind:'response', id, ok, result}` ou `{v, kind:'response', id, ok:false, error:{code, message?}}`
+- Événement : `{v, kind:'event', event:'state'|'pause'|'resume', data?}`
+
+## Méthodes
+
+| Méthode | Paramètres | Résultat |
+|---|---|---|
+| `ready` | — | `{player:{id,name}, locale, insets, snapshot}` |
+| `match.sync` | — | `{snapshot}` |
+| `match.play` | `{action, clientActionId, expectedVersion}` | `{snapshot}` |
+| `ui.requestExit` | — | `{}` (l'application demande confirmation) |
+| `match.rematch` | `{action: 'request'\|'cancel'\|'decline'}` | `{snapshot}` (la revanche vit dans `snapshot.rematch` ; `rematch_unavailable` dans le simulateur) |
+| `ui.openChat` | — | `{}` (l'application ouvre la discussion de partie ; `chat_unavailable` dans le simulateur) |
+
+L'application liste blanche ces six méthodes, borne la taille des messages et vérifie l'origine de la page.
+
+## Instantané
+
+`{matchId, version, status:'active'|'finished', me, players:[{seat,id,name,connected}], view, turn, deadline, serverTime, outcome}`
+
+Chaque envoi est complet. Le SDK ignore une version plus ancienne. Un changement de présence ne change pas la version.
+
+## Erreurs
+
+`illegal_action`, `not_your_turn`, `version_conflict`, `match_over`, `not_a_player`, `rate_limited`,
+`too_large`, `bad_request`, `rules_error`, `unknown_method` ; `offline` et `timeout` sont réessayés
+par le SDK avec le même `clientActionId`.
+
+## Comportement de référence du backend (L1)
+
+`runtime/match.js` et `tests/match.test.js` : ordre des contrôles, doublons, forfait, délai de grâce de 60 s,
+temps de tour, 5 actions/s. Le backend doit passer les mêmes cas.
+
+Reste à construire pour la production : isolement réel des règles (le simulateur les exécute dans son
+propre processus), persistance, comptes, invitations, discussion.

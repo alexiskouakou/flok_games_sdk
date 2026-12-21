@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur Flok Games</title>
+<style>
+  body { margin: 0; padding: 16px; font: 14px system-ui, sans-serif; background: #141a26; color: #e8ecf4; }
+  #phones { display: flex; flex-wrap: wrap; gap: 16px; }
+  section { width: 360px; }
+  iframe { width: 100%; height: 560px; border: 1px solid #3a455c; border-radius: 16px; background: #fff; }
+  button { margin: 0 6px 8px 0; padding: 6px 10px; }
+  pre { max-height: 180px; overflow: auto; background: #0d1119; padding: 8px; font-size: 12px; }
+  .info { min-height: 20px; }
+</style>
+</head>
+<body>
+<h1 id="title">Simulateur Flok Games</h1>
+<button id="new">Nouvelle partie / revanche</button>
+<div id="phones"></div>
+<pre id="log" aria-live="polite"></pre>
+<script type="module" src="/host.js"></script>
+</body>
+</html>
