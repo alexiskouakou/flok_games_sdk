@@ -64,3 +64,9 @@ l'utilisateur change de thème. Le jeu l'applique, par exemple `document.documen
   `data-theme` sur `<html>` et fait suivre les règles `@media (prefers-color-scheme: …)` de vos feuilles de style. Écrivez
   votre CSS avec `prefers-color-scheme` (ou `[data-theme]`) et c'est tout. L'événement `theme` reste disponible via
   `flok.on('theme', …)`.
+
+## Score de manches (facultatif)
+
+L'issue renvoyée par `rules.js` peut contenir `scores: { "0": 2, "1": 1 }` (points par siège). Flok l'affiche sur la page de
+fin de partie. Sans `scores` dans l'issue (abandon, temps écoulé), Flok lit `scores` (liste indexée par siège) dans le dernier
+état du plateau ; sans score connu, la page affiche « VS ».
