@@ -30,23 +30,21 @@ L'application liste blanche ces six méthodes, borne la taille des messages et v
 
 ## Instantané
 
-`{matchId, version, status:'active'|'finished', me, players:[{seat,id,name,connected}], view, turn, deadline, serverTime, outcome}`
+`{matchId, version, status:'active'|'finished'|'cancelled', me, players:[{seat,id,name,connected}], view, turn, deadline, serverTime, outcome, pause?, rematch?}`
 
 Chaque envoi est complet. Le SDK ignore une version plus ancienne. Un changement de présence ne change pas la version.
 
 ## Erreurs
 
 `illegal_action`, `not_your_turn`, `version_conflict`, `match_over`, `not_a_player`, `rate_limited`,
-`too_large`, `bad_request`, `rules_error`, `unknown_method` ; `offline` et `timeout` sont réessayés
+`too_large`, `match_paused`, `bad_request`, `rules_error`, `unknown_method` ; `offline` et `timeout` sont réessayés
 par le SDK avec le même `clientActionId`.
 
-## Comportement de référence du backend (L1)
+## Comportement de référence
 
-`runtime/match.js` et `tests/match.test.js` : ordre des contrôles, doublons, forfait, délai de grâce de 60 s,
-temps de tour, 5 actions/s. Le backend doit passer les mêmes cas.
-
-Reste à construire pour la production : isolement réel des règles (le simulateur les exécute dans son
-propre processus), persistance, comptes, invitations, discussion.
+Le backend fait foi (`App\Domain\Games`). `runtime/match.js` en reproduit ce qu'un développeur observe :
+ordre des contrôles, doublons, forfait, pause après 10 s, 3 min d'absence cumulées, annulation, temps de tour,
+5 actions/s. `tests/parity.test.js` et `tests/match.test.js` le figent : toute évolution du backend s'y reporte.
 
 ## Thème
 

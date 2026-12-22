@@ -4,8 +4,9 @@
  */
 import { readFile, readdir, stat, lstat } from 'node:fs/promises';
 import { extname, join, relative, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { createMatch, LIMITS } from '../runtime/match.js';
+import { loadRules } from '../runtime/load.js';
 
 const SHARED = /\/games\/_shared\/1\.0\/([A-Za-z0-9_./-]+)/g;
 const packFiles = new Set(['theme.css', 'manifest.json']);
@@ -16,6 +17,9 @@ for (const a of JSON.parse(await readFile(manifestUrl, 'utf8')).assets) packFile
 const CATEGORIES = ['plateau', 'cartes', 'mots', 'reflexion', 'ambiance', 'rencontre'];
 
 const MAX_PACKAGE = 20 * 1024 * 1024;
+const MAX_FILES = 500;
+/** Types acceptés par la console Flok. */
+export const EXTENSIONS = ['html', 'js', 'css', 'json', 'png', 'jpg', 'jpeg', 'webp', 'svg', 'gif', 'mp3', 'ogg', 'wav', 'woff', 'woff2', 'ttf', 'txt', 'md'];
 const FORBIDDEN_IN_RULES = [
   [/\bMath\s*\.\s*random\b/, 'Math.random (utiliser rng)'],
   [/\bDate\b/, 'Date (le temps appartient au serveur)'],
@@ -25,9 +29,10 @@ const FORBIDDEN_IN_RULES = [
 ];
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1');
 
-async function walk(dir) {
+export async function walk(dir) {
   const found = [];
   for (const name of await readdir(dir)) {
+    if (name === '.DS_Store' || name === '__MACOSX') continue;
     const path = join(dir, name);
     const info = await lstat(path);
     if (info.isDirectory()) found.push(...await walk(path));
@@ -69,7 +74,12 @@ export async function validateGame(gameDir) {
   const files = await walk(root);
   if (files.some((f) => f.link)) errors.push('les liens symboliques sont refusés');
   if (files.reduce((sum, f) => sum + f.size, 0) > MAX_PACKAGE) errors.push('paquet de plus de 20 Mio');
+  if (files.length > MAX_FILES) errors.push('plus de 500 fichiers');
   for (const f of files) {
+    if (!EXTENSIONS.includes(extname(f.path).slice(1).toLowerCase())) errors.push(`${relative(root, f.path)} : type de fichier interdit`);
+  }
+  for (const f of files) {
+    if (relative(root, f.path) === 'flok-games.js') continue; // remplacé par Flok
     if (!['.html', '.js', '.css'].includes(extname(f.path)) || f.link) continue;
     const code = stripComments(await readFile(f.path, 'utf8'));
     // Les adresses d'espaces de noms (SVG) ne déclenchent aucun accès.
@@ -88,7 +98,7 @@ export async function validateGame(gameDir) {
   if (errors.length) return errors; // on n'exécute pas un fichier refusé
 
   try {
-    const rules = await import(pathToFileURL(join(root, manifest.rules)).href);
+    const rules = await loadRules(join(root, manifest.rules));
     for (const name of ['setup', 'turn', 'apply', 'outcome']) {
       if (typeof rules[name] !== 'function') errors.push(`règles : fonction ${name} manquante`);
     }

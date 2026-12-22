@@ -10,7 +10,8 @@ export interface Outcome { winners: number[]; draw: boolean; scores?: Record<str
 export interface Snapshot<View = unknown> {
   matchId: string;
   version: number;
-  status: 'active' | 'finished';
+  /** `cancelled` : partie arrêtée sans vainqueur (`outcome` reste vide). */
+  status: 'active' | 'finished' | 'cancelled';
   me: number;
   players: Player[];
   view: View;
@@ -18,6 +19,8 @@ export interface Snapshot<View = unknown> {
   deadline: number | null;
   serverTime: number;
   outcome: Outcome | null;
+  /** Présent quand un joueur est absent : partie gelée, coups refusés (`match_paused`). */
+  pause?: { by: number; remainingMs: number; expiresAt: number };
   /** Présent seulement une fois la partie finie, dans l'application Flok. */
   rematch?: {
     status: 'none' | 'pending' | 'accepted' | 'declined';

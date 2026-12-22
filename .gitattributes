@@ -1,0 +1,4 @@
+games export-ignore
+tests/morpion.test.js export-ignore
+docs/PROTOCOLE.md export-ignore
+.gitattributes export-ignore

@@ -10,8 +10,9 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { createMatch } from '../runtime/match.js';
+import { loadRules } from '../runtime/load.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const TYPES = {
@@ -24,24 +25,59 @@ const NAMES = ['Awa', 'Koffi', 'Mariam', 'Yao'];
 export async function startSimulator({ gameDir, port = 8150, playerCount }) {
   const root = resolve(gameDir);
   const manifest = JSON.parse(await readFile(join(root, 'flok.game.json'), 'utf8'));
-  const rules = await import(pathToFileURL(join(root, manifest.rules)).href);
+  const rules = await loadRules(join(root, manifest.rules));
   const count = playerCount ?? manifest.minPlayers;
   const players = NAMES.slice(0, count).map((name, i) => ({ id: `joueur-${i + 1}`, name }));
   const streams = new Map();
   let match;
   let rounds = 0;
+  let theme = 'light';
+  // La revanche appartient à la partie finie ; la suivante la remplace.
+  let rematch = { requestedBy: [], declinedBy: null };
 
   function newMatch() {
     rounds += 1;
+    rematch = { requestedBy: [], declinedBy: null };
     match = createMatch({
       id: `partie-${rounds}-${randomBytes(4).toString('hex')}`,
       manifest, rules, players, seed: randomBytes(32).toString('hex'), now: Date.now(),
     });
   }
 
+  /** L'instantané comme l'envoie Flok : la revanche s'y ajoute une fois la partie finie. */
+  function snapshot(seat) {
+    const state = match.snapshot(seat, Date.now());
+    if (state.status !== 'finished') return state;
+    const { requestedBy, declinedBy } = rematch;
+    const status = declinedBy !== null ? 'declined' : requestedBy.length ? 'pending' : 'none';
+    return { ...state, rematch: { status, requestedBy, declinedBy, nextMatchId: null } };
+  }
+
+  function askRematch(seat, action) {
+    const state = match.snapshot(seat, Date.now());
+    if (state.status !== 'finished') return { ok: false, error: { code: 'match_not_finished' } };
+    if (action === 'request') {
+      if (rematch.declinedBy !== null) return { ok: false, error: { code: 'rematch_declined' } };
+      if (!rematch.requestedBy.includes(seat)) rematch.requestedBy.push(seat);
+    } else if (action === 'cancel') rematch.requestedBy = rematch.requestedBy.filter((s) => s !== seat);
+    else if (action === 'decline') rematch.declinedBy = seat;
+    else return { ok: false, error: { code: 'bad_request' } };
+    if (rematch.requestedBy.length < count) {
+      broadcast();
+      return { ok: true, result: { snapshot: snapshot(seat) } };
+    }
+    // Tout le monde a accepté : la partie finie annonce la suivante, puis le jeu l'ouvre.
+    const previous = snapshot(seat);
+    const asked = [...rematch.requestedBy];
+    newMatch();
+    const done = { ...previous, rematch: { status: 'accepted', requestedBy: asked, declinedBy: null, nextMatchId: snapshot(seat).matchId } };
+    broadcast();
+    return { ok: true, result: { snapshot: done } };
+  }
+
   function broadcast() {
     for (const [seat, set] of streams) {
-      const line = `data: ${JSON.stringify(match.snapshot(seat, Date.now()))}\n\n`;
+      const line = `data: ${JSON.stringify(snapshot(seat))}\n\n`;
       for (const res of set) res.write(line);
     }
   }
@@ -55,16 +91,17 @@ export async function startSimulator({ gameDir, port = 8150, playerCount }) {
     const now = Date.now();
     if (method === 'ready') {
       return { ok: true, result: {
-        player: { id: players[seat].id, name: players[seat].name }, locale: 'fr',
-        insets: { top: 0, bottom: 0 }, snapshot: match.snapshot(seat, now),
+        player: { id: players[seat].id, name: players[seat].name }, locale: 'fr', theme,
+        insets: { top: 0, right: 0, bottom: 0, left: 0 }, snapshot: snapshot(seat),
       } };
     }
-    if (method === 'match.sync') return { ok: true, result: { snapshot: match.snapshot(seat, now) } };
+    if (method === 'match.sync') return { ok: true, result: { snapshot: snapshot(seat) } };
+    if (method === 'match.rematch') return askRematch(seat, params?.action);
     if (method === 'match.play') {
       const played = match.play(seat, params, now);
       if (!played.ok) return { ok: false, error: { code: played.error, message: played.reason } };
       broadcast();
-      return { ok: true, result: { snapshot: match.snapshot(seat, now) } };
+      return { ok: true, result: { snapshot: snapshot(seat) } };
     }
     if (method === 'ui.requestExit') return { ok: true, result: {} };
     return { ok: false, error: { code: 'unknown_method' } };
@@ -72,6 +109,7 @@ export async function startSimulator({ gameDir, port = 8150, playerCount }) {
 
   function control(command, seat) {
     const now = Date.now();
+    if (command === 'theme') { theme = theme === 'light' ? 'dark' : 'light'; return true; }
     if (command === 'new') newMatch();
     else if (command === 'forfeit' && seat !== null) match.forfeit(seat, now);
     else if ((command === 'offline' || command === 'online') && seat !== null) match.setConnected(seat, command === 'online', now);
@@ -107,6 +145,14 @@ export async function startSimulator({ gameDir, port = 8150, playerCount }) {
   // Seul cet ordinateur : un autre nom d'hôte est refusé.
   const local = (req) => /^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '');
 
+  // Le pack commun, à la même adresse qu'en production (en PNG ici, en WebP chez Flok).
+  const pack = resolve(here, '..', 'assets', 'v1.0');
+  const sharedFile = (name) => {
+    if (name === 'theme.css' || name === 'manifest.json') return join(pack, name);
+    const path = resolve(pack, 'assets', name.replace(/\.webp$/, '.png'));
+    return path.startsWith(join(pack, 'assets') + sep) ? path : null;
+  };
+
   const gameServer = createServer((req, res) => {
     if (!local(req)) return res.writeHead(403).end();
     const origin = `http://${req.headers.host}`;
@@ -117,6 +163,11 @@ export async function startSimulator({ gameDir, port = 8150, playerCount }) {
     };
     let name;
     try { name = decodeURIComponent(new URL(req.url, origin).pathname.slice(1)) || manifest.entry; } catch { return res.writeHead(400).end(); }
+    if (name.startsWith('games/_shared/1.0/')) {
+      const path = sharedFile(name.slice('games/_shared/1.0/'.length));
+      if (!path) return res.writeHead(404).end('introuvable');
+      return file(res, path, { ...headers, ...(path.endsWith('.png') ? { 'Content-Type': 'image/png' } : {}) });
+    }
     if (name === 'flok-games.js') return file(res, join(here, '..', 'sdk', 'flok-games.js'), headers);
     const path = resolve(root, name);
     if (!path.startsWith(root + sep)) return res.writeHead(403).end();
@@ -146,7 +197,7 @@ export async function startSimulator({ gameDir, port = 8150, playerCount }) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
         if (!streams.has(seat)) streams.set(seat, new Set());
         streams.get(seat).add(res);
-        res.write(`data: ${JSON.stringify(match.snapshot(seat, Date.now()))}\n\n`);
+        res.write(`data: ${JSON.stringify(snapshot(seat))}\n\n`);
         req.on('close', () => streams.get(seat).delete(res));
         return;
       }

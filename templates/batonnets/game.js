@@ -2,7 +2,8 @@ import { connect } from './flok-games.js';
 
 const status = document.getElementById('status');
 const sticks = document.getElementById('sticks');
-const buttons = [...document.querySelectorAll('button')];
+const buttons = [...document.querySelectorAll('button[data-count]')];
+const again = document.getElementById('rematch');
 
 const flok = await connect();
 let paused = false;
@@ -10,9 +11,14 @@ let sending = false;
 
 function render() {
   const state = flok.match.snapshot;
-  const mine = state.turn.includes(state.me);
+  // Pendant une pause (joueur absent), Flok refuse les coups : on le dit et on bloque.
+  const mine = state.status === 'active' && !state.pause && state.turn.includes(state.me);
   sticks.textContent = '|'.repeat(state.view.sticks);
-  if (state.outcome) status.textContent = state.outcome.winners.includes(state.me) ? 'Gagné !' : 'Perdu.';
+  again.hidden = state.status !== 'finished';
+  again.disabled = state.rematch?.requestedBy.includes(state.me) === true || state.rematch?.status === 'declined';
+  if (state.status === 'cancelled') status.textContent = 'Partie annulée.';
+  else if (state.pause) status.textContent = `En attente de ${state.players[state.pause.by].name}…`;
+  else if (state.outcome) status.textContent = state.outcome.winners.includes(state.me) ? 'Gagné !' : 'Perdu.';
   else status.textContent = mine ? 'À vous de jouer' : `Au tour de ${state.players[state.turn[0]].name}`;
   for (const button of buttons) {
     button.disabled = paused || sending || !mine || Number(button.dataset.count) > state.view.sticks;
@@ -34,6 +40,18 @@ for (const button of buttons) {
     }
   });
 }
+
+// Dans l'application, la nouvelle partie s'ouvre toute seule quand les deux ont accepté.
+again.addEventListener('click', async () => {
+  try {
+    await flok.match.rematch('request');
+    render();
+    // Le simulateur garde la même page : on lit la nouvelle partie.
+    if (flok.match.snapshot.rematch?.status === 'accepted') await flok.match.sync();
+  } catch (error) {
+    status.textContent = `Revanche impossible (${error.code})`;
+  }
+});
 
 flok.match.on('state', render);
 flok.on('pause', () => { paused = true; render(); });

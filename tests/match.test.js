@@ -59,8 +59,11 @@ test('coupure : la reconnexion dans le délai sauve la partie, sinon forfait', (
   match.setConnected(1, true, 10_000);
   match.tick(70_000);
   assert.equal(match.outcome, null);
+  // Les absences s'additionnent : il reste 170 des 180 secondes.
   match.setConnected(1, false, 80_000);
-  match.tick(140_000);
+  match.tick(249_000);
+  assert.equal(match.outcome, null);
+  match.tick(250_000);
   assert.deepEqual(match.outcome.winners, [0]);
 });
 

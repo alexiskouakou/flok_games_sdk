@@ -108,10 +108,10 @@ test('délai de tour dépassé en jeu : forfait ; entre les manches : la manche 
   assert.equal(m2.outcome, null);
 });
 
-test('coupure > 60 s : l’adversaire gagne', () => {
+test('coupure > 3 min : l’adversaire gagne', () => {
   const m2 = make();
   m2.setConnected(1, false, 0);
-  m2.tick(61_000);
+  m2.tick(181_000);
   assert.deepEqual(m2.outcome.winners, [0]);
 });
 

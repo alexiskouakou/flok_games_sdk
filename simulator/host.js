@@ -11,6 +11,12 @@ const gameOrigin = `${location.protocol}//${location.hostname}:${config.gamePort
 
 document.getElementById('title').textContent = `Simulateur Flok — ${config.title}`;
 document.getElementById('new').onclick = () => post('/api/control', { command: 'new' });
+let theme = 'light';
+document.getElementById('theme').onclick = async () => {
+  theme = theme === 'light' ? 'dark' : 'light';
+  await post('/api/control', { command: 'theme' });
+  for (const phone of phones) phone.send({ kind: 'event', event: 'theme', data: theme });
+};
 
 const phones = config.players.map((player, seat) => {
   const section = document.createElement('section');
@@ -35,6 +41,8 @@ const phones = config.players.map((player, seat) => {
       info.textContent = state.outcome
         ? (state.outcome.draw ? 'Match nul' : `Gagnant : ${state.outcome.winners.map((s) => config.players[s].name).join(', ')}`)
         : `Au tour de : ${names} — version ${state.version}`;
+      if (state.status === 'cancelled') info.textContent = 'Partie annulée';
+      else if (state.pause) info.textContent = `En pause : ${config.players[state.pause.by].name} est absent`;
       send({ kind: 'event', event: 'state', data: state });
     };
   }
@@ -48,9 +56,9 @@ const phones = config.players.map((player, seat) => {
       note(`${player.name} : ${phone.online ? 'reconnecté' : 'hors ligne'}`);
     }),
     button('Abandonner', () => post('/api/control', { command: 'forfeit', seat })),
-    button('Pause', (b) => {
-      const pause = b.textContent === 'Pause';
-      b.textContent = pause ? 'Reprendre' : 'Pause';
+    button('Mettre en arrière-plan', (b) => {
+      const pause = b.textContent === 'Mettre en arrière-plan';
+      b.textContent = pause ? 'Revenir au jeu' : 'Mettre en arrière-plan';
       send({ kind: 'event', event: pause ? 'pause' : 'resume' });
     }),
     frame);
@@ -70,7 +78,6 @@ window.addEventListener('message', async (event) => {
   const reply = (body) => phone.send({ kind: 'response', id: message.id, ...body });
   if (!phone.online) return reply({ ok: false, error: { code: 'offline' } });
   // La discussion de partie n'existe que dans l'application Flok.
-  if (message.method === 'match.rematch') return reply({ ok: false, error: { code: 'rematch_unavailable' } });
   if (message.method === 'ui.openChat') return reply({ ok: false, error: { code: 'chat_unavailable' } });
   const answer = await post('/api/rpc', { seat: phone.seat, method: message.method, params: message.params });
   if (message.method === 'match.play') {
